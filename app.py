@@ -3,6 +3,7 @@ import joblib
 import pandas as pd
 
 model = joblib.load("model.pkl")
+scaler = joblib.load("scaler.pkl")
 
 st.title("Early Disease Detection")
 
@@ -31,7 +32,7 @@ if st.button("Predict"):
         "alco":[alco],
         "active":[active]
     })
-
+    scaled = scaler.transform(data)
     prediction = model.predict(data)
 
     if prediction[0]==1:
