@@ -1,204 +1,149 @@
-# Early Disease Detection Using Machine Learning
+# 🫀 HeartGuard AI — Early Cardiovascular Disease Detection
 
-## Project Overview
+![Python](https://img.shields.io/badge/Python-3.10%2B-blue)
+![Streamlit](https://img.shields.io/badge/Streamlit-1.36-red)
+![Scikit-learn](https://img.shields.io/badge/scikit--learn-1.5-orange)
+![License](https://img.shields.io/badge/License-MIT-green)
 
-Cardiovascular diseases (CVDs) are among the leading causes of death worldwide. Early identification of individuals at risk can help healthcare professionals take preventive measures and improve patient outcomes.
-
-This project develops and evaluates multiple machine learning classification models to predict the presence of heart disease based on demographic, lifestyle, and health-related attributes. Various preprocessing techniques, feature engineering methods, and hyperparameter tuning strategies were applied to identify the best-performing model.
-
----
-
-## Problem Statement
-
-The objective of this project is to build a machine learning model that predicts whether an individual is likely to have heart disease.
-
-Target Variable:
-
-* **Disease**
-
-  * 1 → Heart Disease Present
-  * 0 → No Heart Disease
-
-The project includes:
-
-* Exploratory Data Analysis (EDA)
-* Data Preprocessing
-* Feature Engineering
-* Model Training
-* Hyperparameter Tuning
-* Model Evaluation
-* Feature Importance Analysis
+A polished, production-ready web app that uses a trained Decision Tree classifier to predict cardiovascular disease risk from patient health and lifestyle data.
 
 ---
 
-## Dataset
+## ✨ Features
 
-The dataset contains health and demographic information of individuals, including:
-
-* Age
-* Gender
-* Blood Pressure
-* Cholesterol Level
-* BMI
-* Smoking Status
-* Alcohol Consumption
-* Physical Activity
-* Family History
-* Other health-related indicators
-
-Target Variable:
-
-* Disease
+- **Beautiful dark UI** with glassmorphism cards and animated result banners
+- **Live BMI calculation** with classification (Underweight / Normal / Overweight / Obese)
+- **Blood pressure categorisation** (Normal → Stage 2 Hypertension)
+- **Modifiable risk-factor tracker** with a live progress bar
+- **Probability confidence bar** (if the model supports `predict_proba`)
+- **Personalised health tips** generated from the user's specific inputs
+- **Input validation** (e.g., systolic BP must exceed diastolic)
+- Fully responsive two-column layout
 
 ---
 
-## Technologies Used
+## 🚀 Running Locally
 
-* Python
-* Pandas
-* NumPy
-* Matplotlib
-* Seaborn
-* Scikit-learn
-* Jupyter Notebook
+```bash
+# 1. Clone the repository
+git clone https://github.com/<your-username>/Early-Disease-Detection.git
+cd Early-Disease-Detection
 
----
+# 2. Create and activate a virtual environment
+python -m venv venv
+# Windows
+venv\Scripts\activate
+# macOS / Linux
+source venv/bin/activate
 
-## Data Preprocessing
+# 3. Install dependencies
+pip install -r requirements.txt
 
-The following preprocessing steps were performed:
+# 4. Launch the app
+streamlit run app.py
+```
 
-* Handling missing values
-* Removing irrelevant features
-* Encoding categorical variables
-* Feature scaling where required
-* Train-test split
-* Feature selection and experimentation
-
----
-
-## Exploratory Data Analysis
-
-EDA was conducted to understand:
-
-* Dataset structure
-* Data types
-* Missing values
-* Feature distributions
-* Correlations among variables
-* Class distribution of the target variable
-
-Visualizations included:
-
-* Histograms
-* Count plots
-* Correlation heatmaps
-* Box plots
+The app opens at **http://localhost:8501** by default.
 
 ---
 
-## Machine Learning Models
+## ☁️ Deployment
 
-The following classification models were trained and evaluated:
+### Option 1 — Streamlit Community Cloud (Free, Recommended)
 
-### Logistic Regression
+1. Push your repo to **GitHub** (make sure `app.py`, `model.pkl`, `scaler.pkl`, and `requirements.txt` are all committed).
+2. Go to [share.streamlit.io](https://share.streamlit.io) and sign in with GitHub.
+3. Click **"New app"** → select your repo, branch (`main`), and set the main file to `app.py`.
+4. Click **"Deploy"**. Your app gets a public URL like `https://<your-app>.streamlit.app` in ~2 minutes.
 
-A linear classification model used as a baseline for comparison.
-
-### K-Nearest Neighbors (KNN)
-
-A distance-based classification algorithm.
-
-### Support Vector Machine (SVM)
-
-Used to identify an optimal separating hyperplane between classes.
-
-### Decision Tree Classifier
-
-A tree-based model capable of capturing non-linear relationships.
+> ✅ **No credit card required. Free tier supports public apps with up to 1 GB RAM.**
 
 ---
 
-## Hyperparameter Tuning
+### Option 2 — Render (Free tier available)
 
-GridSearchCV was used to optimize model performance.
+1. Create a free account at [render.com](https://render.com).
+2. New → **Web Service** → connect your GitHub repo.
+3. Set:
+   - **Runtime**: Python 3
+   - **Build command**: `pip install -r requirements.txt`
+   - **Start command**: `streamlit run app.py --server.port $PORT --server.address 0.0.0.0`
+4. Click **Deploy**.
 
-### Best Decision Tree Parameters
+---
 
-```python
-criterion='gini'
-max_depth=5
-min_samples_split=2
+### Option 3 — Railway
+
+1. Sign up at [railway.app](https://railway.app).
+2. New Project → **Deploy from GitHub repo**.
+3. Add a `Procfile` to the repo root:
+   ```
+   web: streamlit run app.py --server.port $PORT --server.address 0.0.0.0
+   ```
+4. Railway auto-detects Python and deploys.
+
+---
+
+### Option 4 — Docker (any cloud provider)
+
+Create a `Dockerfile`:
+
+```dockerfile
+FROM python:3.11-slim
+WORKDIR /app
+COPY . .
+RUN pip install --no-cache-dir -r requirements.txt
+EXPOSE 8501
+CMD ["streamlit", "run", "app.py", "--server.port=8501", "--server.address=0.0.0.0"]
+```
+
+Build and run:
+```bash
+docker build -t heartguard-ai .
+docker run -p 8501:8501 heartguard-ai
+```
+
+Deploy the image to **AWS ECS**, **Google Cloud Run**, **Azure Container Apps**, or **Fly.io**.
+
+---
+
+## 📁 Project Structure
+
+```
+Early-Disease-Detection/
+├── app.py                        # Streamlit web application
+├── model.pkl                     # Trained Decision Tree model
+├── scaler.pkl                    # Feature scaler
+├── Data_file.csv                 # Training dataset
+├── Early Disease Detection Model.ipynb   # Model training notebook
+├── requirements.txt              # Python dependencies
+└── README.md
 ```
 
 ---
 
-## Model Evaluation Metrics
-
-Models were evaluated using:
-
-* Accuracy
-* Precision
-* Recall
-* F1-Score
-
----
-
-## Results
+## 🧠 Model Details
 
 | Model                 | Accuracy |
 | --------------------- | -------: |
-| Logistic Regression   |     ~72% |
-| KNN                   |     ~63% |
-| SVM                   |     ~72% |
-| Decision Tree (Tuned) |     ~73% |
+| Logistic Regression   |   ~72%   |
+| KNN                   |   ~63%   |
+| SVM                   |   ~72%   |
+| **Decision Tree (Tuned)** | **~73%** |
 
-### Final Model
-
-**Decision Tree Classifier**
-
-Performance:
-
-* Accuracy: ~73%
-* F1 Score: ~72.7%
-
-The tuned Decision Tree model achieved the best overall balance between predictive performance and interpretability.
+**Best hyperparameters** (GridSearchCV):  
+`criterion='gini'`, `max_depth=5`, `min_samples_split=2`
 
 ---
 
-## Key Insights
+## ⚕️ Disclaimer
 
-* Certain health indicators showed stronger influence on heart disease prediction.
-* Feature selection improved model efficiency without sacrificing performance.
-* Hyperparameter tuning significantly improved Decision Tree performance.
-* The final Decision Tree model provided the best balance between accuracy and explainability.
+This tool is for **informational and educational purposes only**. It does not constitute medical advice, diagnosis, or treatment. Always consult a qualified healthcare professional for medical concerns.
 
 ---
 
-## Project Structure
+## 🛠️ Tech Stack
 
-```text
-Early-Disease-Detection/
-│
-├── Early Disease Detection Model.ipynb
-├── Data_file.csv
-├── Data Information.pdf
-├── README.md
-└── requirements.txt
-```
-
----
-
-## Future Improvements
-
-* Random Forest Classifier
-* Gradient Boosting Models
-* XGBoost
-* Advanced Feature Engineering
-* Model Deployment using Flask or Streamlit
-
----
-
-## Conclusion
-
-This project demonstrates how machine learning can be used for early heart disease prediction using patient health data. Multiple classification algorithms were compared, and a tuned Decision Tree model was selected as the final model due to its strong performance and interpretability.
+- **Frontend / Backend**: [Streamlit](https://streamlit.io)
+- **ML**: scikit-learn, pandas, NumPy, joblib
+- **Visualisation**: Custom CSS animations & HTML components
