@@ -294,7 +294,7 @@ with col_left:
     st.markdown("<div class='card'>", unsafe_allow_html=True)
     st.markdown("<p class='section-title'>Personal Information</p>", unsafe_allow_html=True)
 
-    age = st.slider("Age (years)", min_value=18, max_value=80, value=45, step=1)
+    age = st.number_input("Age (years)", min_value=18, max_value=80, value=45, step=1)
 
     c1, c2 = st.columns(2)
     with c1:
