@@ -14,31 +14,22 @@ st.set_page_config(
 # ── Custom CSS ────────────────────────────────────────────────────────────────
 st.markdown("""
 <style>
-/* ─── Global ─── */
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
 
-html, body, [class*="css"] {
-    font-family: 'Inter', sans-serif;
-}
+html, body, [class*="css"] { font-family: 'Inter', sans-serif; }
 
-/* ─── Background gradient ─── */
 .stApp {
     background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
     min-height: 100vh;
 }
 
-/* ─── Sidebar ─── */
 [data-testid="stSidebar"] {
     background: rgba(255,255,255,0.05);
     backdrop-filter: blur(12px);
     border-right: 1px solid rgba(255,255,255,0.1);
 }
+[data-testid="stSidebar"] * { color: #e2e8f0 !important; }
 
-[data-testid="stSidebar"] * {
-    color: #e2e8f0 !important;
-}
-
-/* ─── Cards / containers ─── */
 .card {
     background: rgba(255,255,255,0.07);
     border: 1px solid rgba(255,255,255,0.12);
@@ -57,11 +48,7 @@ html, body, [class*="css"] {
     margin-bottom: 14px;
 }
 
-/* ─── Hero header ─── */
-.hero {
-    text-align: center;
-    padding: 40px 20px 24px;
-}
+.hero { text-align: center; padding: 40px 20px 24px; }
 .hero h1 {
     font-size: 2.8rem;
     font-weight: 700;
@@ -70,14 +57,8 @@ html, body, [class*="css"] {
     -webkit-text-fill-color: transparent;
     margin-bottom: 8px;
 }
-.hero p {
-    color: #94a3b8;
-    font-size: 1.05rem;
-    max-width: 560px;
-    margin: 0 auto;
-}
+.hero p { color: #94a3b8; font-size: 1.05rem; max-width: 560px; margin: 0 auto; }
 
-/* ─── Metric badges ─── */
 .metric-badge {
     display: inline-block;
     background: rgba(167,139,250,0.15);
@@ -90,7 +71,6 @@ html, body, [class*="css"] {
     margin: 4px;
 }
 
-/* ─── Result boxes ─── */
 .result-danger {
     background: linear-gradient(135deg, rgba(239,68,68,0.18), rgba(185,28,28,0.12));
     border: 1px solid rgba(239,68,68,0.45);
@@ -116,7 +96,6 @@ html, body, [class*="css"] {
     50%      { box-shadow: 0 0 24px 6px rgba(34,197,94,0.15); }
 }
 
-/* ─── Risk bar ─── */
 .risk-bar-bg {
     background: rgba(255,255,255,0.08);
     border-radius: 999px;
@@ -130,7 +109,6 @@ html, body, [class*="css"] {
     transition: width 1s ease;
 }
 
-/* ─── Tip cards ─── */
 .tip {
     background: rgba(255,255,255,0.05);
     border-left: 3px solid #a78bfa;
@@ -141,7 +119,6 @@ html, body, [class*="css"] {
     color: #cbd5e1;
 }
 
-/* ─── Streamlit widget overrides ─── */
 [data-testid="stNumberInput"] label,
 [data-testid="stSelectbox"] label,
 [data-testid="stSlider"] label {
@@ -175,10 +152,8 @@ div[data-testid="stMetric"] {
 }
 div[data-testid="stMetric"] * { color: #e2e8f0 !important; }
 
-/* ─── Divider ─── */
 hr { border-color: rgba(255,255,255,0.1) !important; }
 
-/* ─── Disclaimer ─── */
 .disclaimer {
     font-size: 0.78rem;
     color: #64748b;
@@ -197,55 +172,97 @@ def load_artifacts():
 
 model, scaler = load_artifacts()
 
+# ── Feature columns — confirmed from scaler.pkl binary ───────────────────────
+# Training pipeline (notebook cells 15-22):
+#   1. Outlier removal on ap_hi, ap_lo, height, weight
+#   2. Drop: id, date, occupation
+#   3. age /= 365  (days -> years)
+#   4. pd.get_dummies(df, columns=['country'], drop_first=True)
+#   5. df['BMI'] = weight / (height/100)**2
+#   6. X = df.drop('disease', axis=1)
+#   7. StandardScaler
+#
+# scaler.pkl feature_names_in_ (extracted from binary):
+FEATURE_COLS = [
+    "active", "age", "alco", "ap_hi", "ap_lo",
+    "cholesterol", "gender", "gluc", "height", "smoke", "weight",
+    "country_Indonesia", "country_Malaysia", "country_Singapore",
+    "BMI",
+]
+
 # ── Helper functions ──────────────────────────────────────────────────────────
 def compute_bmi(weight_kg: float, height_cm: float) -> float:
     if height_cm <= 0:
         return 0.0
     return round(weight_kg / (height_cm / 100) ** 2, 1)
 
-def bmi_category(bmi: float) -> tuple[str, str]:
-    if bmi < 18.5:
-        return "Underweight", "🔵"
-    elif bmi < 25:
-        return "Normal", "🟢"
-    elif bmi < 30:
-        return "Overweight", "🟡"
-    else:
-        return "Obese", "🔴"
+def bmi_category(bmi: float):
+    if bmi < 18.5:   return "Underweight", "🔵"
+    elif bmi < 25:   return "Normal",       "🟢"
+    elif bmi < 30:   return "Overweight",   "🟡"
+    else:            return "Obese",        "🔴"
 
-def bp_category(systolic: float, diastolic: float) -> tuple[str, str]:
-    if systolic < 120 and diastolic < 80:
-        return "Normal", "🟢"
-    elif systolic < 130 and diastolic < 80:
-        return "Elevated", "🟡"
-    elif systolic < 140 or diastolic < 90:
-        return "High Stage 1", "🟠"
-    else:
-        return "High Stage 2", "🔴"
+def bp_category(systolic: float, diastolic: float):
+    if systolic < 120 and diastolic < 80:   return "Normal",       "🟢"
+    elif systolic < 130 and diastolic < 80: return "Elevated",     "🟡"
+    elif systolic < 140 or diastolic < 90:  return "High Stage 1", "🟠"
+    else:                                   return "High Stage 2", "🔴"
 
-def risk_factors_count(smoke, alco, active, bmi, cholesterol, glucose) -> int:
+def risk_factor_count(smoke, alco, active_flag, bmi, cholesterol, glucose) -> int:
     count = 0
-    if smoke   == "Yes":       count += 1
-    if alco    == "Yes":       count += 1
-    if active  == "No":        count += 1
-    if bmi     >= 30:          count += 1
-    if cholesterol != "Normal": count += 1
-    if glucose     != "Normal": count += 1
+    if smoke       == "Yes":       count += 1
+    if alco        == "Yes":       count += 1
+    if active_flag == "No":        count += 1
+    if bmi         >= 30:          count += 1
+    if cholesterol != "Normal":    count += 1
+    if glucose     != "Normal":    count += 1
     return count
+
+def build_input_df(age_yrs, weight, height, ap_hi, ap_lo,
+                   cholesterol, glucose, smoke, alco, active,
+                   gender, country):
+    """Build a single-row DataFrame that exactly matches the training pipeline."""
+    bmi = weight / (height / 100) ** 2
+
+    # Country one-hot: training used pd.get_dummies(drop_first=True) on
+    # [India, Indonesia, Malaysia, Singapore] sorted alphabetically.
+    # drop_first removes 'India', leaving the three shown in scaler.pkl.
+    country_indonesia = int(country == "Indonesia")
+    country_malaysia  = int(country == "Malaysia")
+    country_singapore = int(country == "Singapore")
+
+    row = {
+        "active":            int(active == "Yes"),
+        "age":               float(age_yrs),      # already in years
+        "alco":              int(alco == "Yes"),
+        "ap_hi":             float(ap_hi),
+        "ap_lo":             float(ap_lo),
+        "cholesterol":       int(cholesterol),
+        "gender":            int(gender),
+        "gluc":              int(glucose),
+        "height":            float(height),
+        "smoke":             int(smoke == "Yes"),
+        "weight":            float(weight),
+        "country_Indonesia": country_indonesia,
+        "country_Malaysia":  country_malaysia,
+        "country_Singapore": country_singapore,
+        "BMI":               bmi,
+    }
+    return pd.DataFrame([row])[FEATURE_COLS]
 
 # ── Sidebar ───────────────────────────────────────────────────────────────────
 with st.sidebar:
-    st.markdown("## 🫀 HeartGuard AI")
+    st.markdown("## HeartGuard AI")
     st.markdown("---")
     st.markdown("""
 **About this tool**
 
 HeartGuard AI uses a machine learning model trained on cardiovascular health data to estimate your risk of heart disease.
 
-It analyses **10 clinical and lifestyle indicators** to generate a personalised risk assessment.
+It analyses **15 clinical and lifestyle indicators** to generate a personalised risk assessment.
 """)
     st.markdown("---")
-    st.markdown("### 📊 Model Info")
+    st.markdown("### Model Info")
     st.markdown("""
 <span class='metric-badge'>Algorithm: Decision Tree</span>
 <span class='metric-badge'>Accuracy: ~73%</span>
@@ -254,14 +271,15 @@ It analyses **10 clinical and lifestyle indicators** to generate a personalised 
     st.markdown("---")
     st.markdown("""
 <div class='disclaimer'>
-⚠️ This tool is for <b>informational purposes only</b> and does not constitute medical advice. Always consult a qualified healthcare professional.
+This tool is for <b>informational purposes only</b>. Not a medical diagnosis.
+Always consult a qualified healthcare professional.
 </div>
 """, unsafe_allow_html=True)
 
 # ── Hero ──────────────────────────────────────────────────────────────────────
 st.markdown("""
 <div class='hero'>
-    <h1>🫀 HeartGuard AI</h1>
+    <h1>HeartGuard AI</h1>
     <p>Enter your health details below for an instant, AI-powered cardiovascular risk assessment.</p>
 </div>
 """, unsafe_allow_html=True)
@@ -272,17 +290,22 @@ st.markdown("---")
 col_left, col_right = st.columns([1, 1], gap="large")
 
 with col_left:
-    # ─ Personal Info ─
+    # ── Personal Info ──
     st.markdown("<div class='card'>", unsafe_allow_html=True)
-    st.markdown("<p class='section-title'>👤 Personal Information</p>", unsafe_allow_html=True)
+    st.markdown("<p class='section-title'>Personal Information</p>", unsafe_allow_html=True)
 
-    age = st.slider("Age (years)", min_value=1, max_value=100, value=45, step=1)
+    age = st.slider("Age (years)", min_value=18, max_value=80, value=45, step=1)
 
     c1, c2 = st.columns(2)
     with c1:
-        weight = st.number_input("Weight (kg)", min_value=10.0, max_value=300.0, value=75.0, step=0.5)
+        weight = st.number_input("Weight (kg)", min_value=30.0, max_value=200.0, value=75.0, step=0.5)
     with c2:
-        height = st.number_input("Height (cm)", min_value=50.0, max_value=250.0, value=170.0, step=0.5)
+        height = st.number_input("Height (cm)", min_value=120.0, max_value=220.0, value=170.0, step=0.5)
+
+    gender_label = st.selectbox("Biological Sex", ["Female (1)", "Male (2)"])
+    gender = 1 if "Female" in gender_label else 2
+
+    country = st.selectbox("Country", ["Indonesia", "India", "Malaysia", "Singapore"])
 
     bmi = compute_bmi(weight, height)
     bmi_cat, bmi_icon = bmi_category(bmi)
@@ -295,30 +318,27 @@ with col_left:
     """, unsafe_allow_html=True)
     st.markdown("</div>", unsafe_allow_html=True)
 
-    # ─ Lifestyle ─
+    # ── Lifestyle ──
     st.markdown("<div class='card'>", unsafe_allow_html=True)
-    st.markdown("<p class='section-title'>🏃 Lifestyle Factors</p>", unsafe_allow_html=True)
+    st.markdown("<p class='section-title'>Lifestyle Factors</p>", unsafe_allow_html=True)
 
     c3, c4, c5 = st.columns(3)
     with c3:
-        smoke_label  = st.selectbox("🚬 Smoker",           ["No", "Yes"])
+        smoke_label  = st.selectbox("Smoker",            ["No", "Yes"])
     with c4:
-        alco_label   = st.selectbox("🍷 Alcohol use",      ["No", "Yes"])
+        alco_label   = st.selectbox("Alcohol use",       ["No", "Yes"])
     with c5:
-        active_label = st.selectbox("💪 Physically active", ["Yes", "No"])
+        active_label = st.selectbox("Physically active", ["Yes", "No"])
 
-    smoke  = 1 if smoke_label  == "Yes" else 0
-    alco   = 1 if alco_label   == "Yes" else 0
-    active = 1 if active_label == "Yes" else 0
     st.markdown("</div>", unsafe_allow_html=True)
 
 with col_right:
-    # ─ Blood Pressure ─
+    # ── Blood Pressure ──
     st.markdown("<div class='card'>", unsafe_allow_html=True)
-    st.markdown("<p class='section-title'>💓 Blood Pressure</p>", unsafe_allow_html=True)
+    st.markdown("<p class='section-title'>Blood Pressure</p>", unsafe_allow_html=True)
 
-    ap_hi = st.slider("Systolic BP (mmHg)",  min_value=60,  max_value=250, value=120, step=1)
-    ap_lo = st.slider("Diastolic BP (mmHg)", min_value=40,  max_value=150, value=80,  step=1)
+    ap_hi = st.slider("Systolic BP (mmHg)",  min_value=70,  max_value=250, value=120, step=1)
+    ap_lo = st.slider("Diastolic BP (mmHg)", min_value=40,  max_value=200, value=80,  step=1)
 
     bp_cat, bp_icon = bp_category(ap_hi, ap_lo)
     st.markdown(f"""
@@ -330,35 +350,35 @@ with col_right:
     """, unsafe_allow_html=True)
     st.markdown("</div>", unsafe_allow_html=True)
 
-    # ─ Lab Values ─
+    # ── Lab Values ──
     st.markdown("<div class='card'>", unsafe_allow_html=True)
-    st.markdown("<p class='section-title'>🧪 Lab Values</p>", unsafe_allow_html=True)
+    st.markdown("<p class='section-title'>Lab Values</p>", unsafe_allow_html=True)
 
     chol_options = {
-        "Normal (< 200 mg/dL)":                1,
-        "Above Normal (200–239 mg/dL)":         2,
-        "Well Above Normal (≥ 240 mg/dL)":      3,
+        "Normal (< 200 mg/dL)":              1,
+        "Above Normal (200-239 mg/dL)":       2,
+        "Well Above Normal (>= 240 mg/dL)":   3,
     }
     gluc_options = {
-        "Normal (< 100 mg/dL)":                 1,
-        "Above Normal (100–125 mg/dL)":         2,
-        "Well Above Normal (≥ 126 mg/dL)":      3,
+        "Normal (< 100 mg/dL)":              1,
+        "Above Normal (100-125 mg/dL)":       2,
+        "Well Above Normal (>= 126 mg/dL)":   3,
     }
 
-    chol_label = st.selectbox("🩸 Cholesterol Level", list(chol_options.keys()))
-    gluc_label = st.selectbox("🍬 Glucose Level",     list(gluc_options.keys()))
+    chol_label = st.selectbox("Cholesterol Level", list(chol_options.keys()))
+    gluc_label = st.selectbox("Glucose Level",     list(gluc_options.keys()))
 
     cholesterol = chol_options[chol_label]
     glucose     = gluc_options[gluc_label]
     st.markdown("</div>", unsafe_allow_html=True)
 
-    # ─ Quick risk-factor summary ─
-    rf_count = risk_factors_count(smoke_label, alco_label, active_label, bmi, cholesterol, glucose)
+    # ── Modifiable risk-factor summary ──
+    rf_count = risk_factor_count(smoke_label, alco_label, active_label, bmi, chol_label, gluc_label)
     rf_pct   = int((rf_count / 6) * 100)
     rf_color = "#22c55e" if rf_count <= 1 else ("#f59e0b" if rf_count <= 3 else "#ef4444")
 
     st.markdown("<div class='card'>", unsafe_allow_html=True)
-    st.markdown("<p class='section-title'>⚠️ Modifiable Risk Factors</p>", unsafe_allow_html=True)
+    st.markdown("<p class='section-title'>Modifiable Risk Factors</p>", unsafe_allow_html=True)
     st.markdown(f"""
     <div style='color:#e2e8f0;font-size:0.92rem;margin-bottom:6px;'>
         <b>{rf_count} of 6</b> modifiable risk factors detected
@@ -373,36 +393,40 @@ with col_right:
 st.markdown("<br>", unsafe_allow_html=True)
 _, btn_col, _ = st.columns([1, 2, 1])
 with btn_col:
-    predict_clicked = st.button("🔍 Analyse My Risk", use_container_width=True)
+    predict_clicked = st.button("Analyse My Risk", use_container_width=True)
 
 # ── Prediction + results ──────────────────────────────────────────────────────
 if predict_clicked:
-    # Validate blood pressure
+    # Validate BP
     if ap_hi <= ap_lo:
-        st.error("⚠️ Systolic BP must be greater than Diastolic BP. Please check your values.")
+        st.error("Systolic BP must be greater than Diastolic BP. Please check your values.")
         st.stop()
 
-    input_df = pd.DataFrame({
-        "age":         [age],
-        "weight":      [weight],
-        "height":      [height],
-        "ap_hi":       [ap_hi],
-        "ap_lo":       [ap_lo],
-        "cholesterol": [cholesterol],
-        "gluc":        [glucose],
-        "smoke":       [smoke],
-        "alco":        [alco],
-        "active":      [active],
-    })
+    # Build input matching the training pipeline exactly
+    input_df = build_input_df(
+        age_yrs=float(age),
+        weight=weight,
+        height=height,
+        ap_hi=ap_hi,
+        ap_lo=ap_lo,
+        cholesterol=cholesterol,
+        glucose=glucose,
+        smoke=smoke_label,
+        alco=alco_label,
+        active=active_label,
+        gender=gender,
+        country=country,
+    )
 
-    # Use scaler if the model expects scaled input; fall back gracefully
+    # Scale then predict
     try:
         scaled     = scaler.transform(input_df)
         prediction = model.predict(scaled)
     except Exception:
+        # Fallback: predict on raw (shouldn't happen with correct 15 features)
         prediction = model.predict(input_df)
 
-    # ── Probability (if supported) ────────────────────────────────────────
+    # Probability (Decision Tree supports predict_proba natively)
     prob_disease = None
     try:
         proba        = model.predict_proba(input_df)
@@ -411,7 +435,7 @@ if predict_clicked:
         pass
 
     st.markdown("---")
-    st.markdown("### 📋 Your Risk Assessment")
+    st.markdown("### Your Risk Assessment")
 
     res_col1, res_col2 = st.columns([1.2, 1], gap="large")
 
@@ -419,7 +443,7 @@ if predict_clicked:
         if prediction[0] == 1:
             st.markdown("""
             <div class='result-danger'>
-                <div style='font-size:3.5rem;'>❤️‍🔥</div>
+                <div style='font-size:3.5rem;'>❤</div>
                 <div style='font-size:1.6rem;font-weight:700;color:#fca5a5;margin:8px 0;'>Elevated Risk Detected</div>
                 <div style='color:#fecaca;font-size:0.95rem;'>
                     The model indicates potential signs of cardiovascular risk.<br>
@@ -431,7 +455,7 @@ if predict_clicked:
             st.markdown("""
             <div class='result-safe'>
                 <div style='font-size:3.5rem;'>💚</div>
-                <div style='font-size:1.6rem;font-weight:700;color:#86efac;margin:8px 0;'>Low Risk — Looking Good!</div>
+                <div style='font-size:1.6rem;font-weight:700;color:#86efac;margin:8px 0;'>Low Risk - Looking Good!</div>
                 <div style='color:#bbf7d0;font-size:0.95rem;'>
                     No significant cardiovascular risk indicators were detected.<br>
                     <b>Keep up your healthy habits and schedule regular check-ups.</b>
@@ -443,7 +467,7 @@ if predict_clicked:
             bar_color = "#ef4444" if prob_disease >= 50 else "#22c55e"
             st.markdown(f"""
             <div style='margin-top:18px;'>
-                <div style='color:#94a3b8;font-size:0.85rem;margin-bottom:4px;'>Model confidence — disease probability</div>
+                <div style='color:#94a3b8;font-size:0.85rem;margin-bottom:4px;'>Model confidence - disease probability</div>
                 <div class='risk-bar-bg'>
                     <div class='risk-bar-fill' style='width:{prob_disease}%;background:{bar_color};'></div>
                 </div>
@@ -452,37 +476,36 @@ if predict_clicked:
             """, unsafe_allow_html=True)
 
     with res_col2:
-        st.markdown("#### 📊 Your Health Summary")
+        st.markdown("#### Your Health Summary")
         m1, m2 = st.columns(2)
-        m1.metric("BMI",             f"{bmi}",        bmi_cat)
-        m2.metric("Blood Pressure",  f"{ap_hi}/{ap_lo}", bp_cat)
+        m1.metric("BMI",            f"{bmi}",        bmi_cat)
+        m2.metric("Blood Pressure", f"{ap_hi}/{ap_lo}", bp_cat)
 
         m3, m4 = st.columns(2)
-        m3.metric("Age",             f"{age} yrs")
-        m4.metric("Risk Factors",    f"{rf_count}/6")
+        m3.metric("Age",            f"{age} yrs")
+        m4.metric("Risk Factors",   f"{rf_count}/6")
 
-        # ─ Personalised tips ─
-        st.markdown("#### 💡 Personalised Tips")
-        if smoke == 1:
-            st.markdown("<div class='tip'>🚬 Quitting smoking can cut your heart risk by up to 50% within a year.</div>", unsafe_allow_html=True)
-        if alco == 1:
-            st.markdown("<div class='tip'>🍷 Limiting alcohol to ≤1 drink/day for women or ≤2 for men lowers blood pressure.</div>", unsafe_allow_html=True)
-        if active == 0:
-            st.markdown("<div class='tip'>🏃 Just 30 minutes of moderate exercise 5 days a week significantly reduces CVD risk.</div>", unsafe_allow_html=True)
+        st.markdown("#### Personalised Tips")
+        if smoke_label == "Yes":
+            st.markdown("<div class='tip'>Quitting smoking can cut your heart risk by up to 50% within a year.</div>", unsafe_allow_html=True)
+        if alco_label == "Yes":
+            st.markdown("<div class='tip'>Limiting alcohol to moderate levels lowers blood pressure significantly.</div>", unsafe_allow_html=True)
+        if active_label == "No":
+            st.markdown("<div class='tip'>30 minutes of moderate exercise 5 days a week significantly reduces CVD risk.</div>", unsafe_allow_html=True)
         if bmi >= 25:
-            st.markdown(f"<div class='tip'>⚖️ Your BMI is {bmi} ({bmi_cat}). Reaching a healthy BMI (18.5–24.9) protects your heart.</div>", unsafe_allow_html=True)
+            st.markdown(f"<div class='tip'>Your BMI is {bmi} ({bmi_cat}). A healthy BMI (18.5-24.9) protects your heart.</div>", unsafe_allow_html=True)
         if cholesterol > 1:
-            st.markdown("<div class='tip'>🩸 Elevated cholesterol? A diet low in saturated fat and rich in fibre can help.</div>", unsafe_allow_html=True)
+            st.markdown("<div class='tip'>Elevated cholesterol? A diet low in saturated fat and rich in fibre can help.</div>", unsafe_allow_html=True)
         if glucose > 1:
-            st.markdown("<div class='tip'>🍬 High glucose levels increase risk — consider reducing refined sugars and carbohydrates.</div>", unsafe_allow_html=True)
+            st.markdown("<div class='tip'>High glucose levels increase risk. Reduce refined sugars and carbohydrates.</div>", unsafe_allow_html=True)
         if ap_hi >= 130:
-            st.markdown("<div class='tip'>💓 Your BP is above optimal. Reduce sodium, manage stress, and seek medical advice.</div>", unsafe_allow_html=True)
+            st.markdown("<div class='tip'>Your BP is above optimal. Reduce sodium, manage stress, and seek medical advice.</div>", unsafe_allow_html=True)
         if rf_count == 0 and prediction[0] == 0:
-            st.markdown("<div class='tip'>✅ Great job! No modifiable risk factors found. Keep maintaining your lifestyle.</div>", unsafe_allow_html=True)
+            st.markdown("<div class='tip'>Great job! No modifiable risk factors found. Keep maintaining your lifestyle.</div>", unsafe_allow_html=True)
 
     st.markdown("""
     <div class='disclaimer'>
-        ⚕️ This is an AI-generated estimate based on a ~73% accurate model. It is <b>not a medical diagnosis</b>.
+        AI-generated estimate (~73% accurate). This is <b>not a medical diagnosis</b>.
         Always seek advice from a qualified healthcare provider.
     </div>
     """, unsafe_allow_html=True)
@@ -491,6 +514,6 @@ if predict_clicked:
 st.markdown("---")
 st.markdown("""
 <div style='text-align:center;color:#475569;font-size:0.8rem;padding:10px 0 20px;'>
-    Built with ❤️ using Streamlit · Decision Tree Classifier · HeartGuard AI v2.0
+    Built with love using Streamlit · Decision Tree Classifier · HeartGuard AI v2.0
 </div>
 """, unsafe_allow_html=True)
