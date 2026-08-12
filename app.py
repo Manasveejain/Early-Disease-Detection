@@ -265,8 +265,11 @@ It analyses **15 clinical and lifestyle indicators** to generate a personalised 
     st.markdown("### Model Info")
     st.markdown("""
 <span class='metric-badge'>Algorithm: Decision Tree</span>
-<span class='metric-badge'>Accuracy: ~73%</span>
-<span class='metric-badge'>F1-Score: ~72.7%</span>
+<span class='metric-badge'>Accuracy: 73.08%</span>
+<span class='metric-badge'>F1-Score: 72.71%</span>
+<span class='metric-badge'>Features: 15</span>
+<span class='metric-badge'>Max Depth: 5</span>
+<span class='metric-badge'>Criterion: Gini</span>
 """, unsafe_allow_html=True)
     st.markdown("---")
     st.markdown("""
