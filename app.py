@@ -166,28 +166,20 @@ hr { border-color: rgba(255,255,255,0.1) !important; }
 # ── Load model artifacts ──────────────────────────────────────────────────────
 @st.cache_resource
 def load_artifacts():
-    model  = joblib.load("model.pkl")
-    scaler = joblib.load("scaler.pkl")
-    return model, scaler
+    model       = joblib.load("xgb_best_model.pkl")
+    preprocessor = joblib.load("preprocessor.pkl")
+    return model, preprocessor
 
-model, scaler = load_artifacts()
+model, preprocessor = load_artifacts()
 
-# ── Feature columns — confirmed from scaler.pkl binary ───────────────────────
-# Training pipeline (notebook cells 15-22):
-#   1. Outlier removal on ap_hi, ap_lo, height, weight
-#   2. Drop: id, date, occupation
-#   3. age /= 365  (days -> years)
-#   4. pd.get_dummies(df, columns=['country'], drop_first=True)
-#   5. df['BMI'] = weight / (height/100)**2
-#   6. X = df.drop('disease', axis=1)
-#   7. StandardScaler
-#
-# scaler.pkl feature_names_in_ (extracted from binary):
+# ── Feature columns (matches training pipeline in notebook) ──────────────────
+# Pipeline: age in days → age_years; engineer BMI, pulse_pressure, map,
+# bp_cat, bmi_cat, age_x_bp, chol_x_gluc; country dropped here (removed).
 FEATURE_COLS = [
-    "active", "age", "alco", "ap_hi", "ap_lo",
+    "active", "alco", "ap_hi", "ap_lo",
     "cholesterol", "gender", "gluc", "height", "smoke", "weight",
-    "country_Indonesia", "country_Malaysia", "country_Singapore",
-    "BMI",
+    "age_years", "BMI", "pulse_pressure", "map",
+    "bp_cat", "bmi_cat", "age_x_bp", "chol_x_gluc",
 ]
 
 # ── Helper functions ──────────────────────────────────────────────────────────
@@ -208,45 +200,60 @@ def bp_category(systolic: float, diastolic: float):
     elif systolic < 140 or diastolic < 90:  return "High Stage 1", "🟠"
     else:                                   return "High Stage 2", "🔴"
 
+def bp_cat_encode(systolic: float, diastolic: float) -> int:
+    """Encode BP category as an ordinal integer (0–3) matching the training pipeline."""
+    if systolic < 120 and diastolic < 80:   return 0
+    elif systolic < 130 and diastolic < 80: return 1
+    elif systolic < 140 or diastolic < 90:  return 2
+    else:                                   return 3
+
+def bmi_cat_encode(bmi: float) -> int:
+    """Encode BMI category as an ordinal integer (0–3) matching the training pipeline."""
+    if bmi < 18.5:   return 0
+    elif bmi < 25:   return 1
+    elif bmi < 30:   return 2
+    else:            return 3
+
 def risk_factor_count(smoke, alco, active_flag, bmi, cholesterol, glucose) -> int:
     count = 0
-    if smoke       == "Yes":       count += 1
-    if alco        == "Yes":       count += 1
-    if active_flag == "No":        count += 1
-    if bmi         >= 30:          count += 1
-    if cholesterol != "Normal":    count += 1
-    if glucose     != "Normal":    count += 1
+    if smoke       == "Yes":    count += 1
+    if alco        == "Yes":    count += 1
+    if active_flag == "No":     count += 1
+    if bmi         >= 30:       count += 1
+    if cholesterol != "Normal": count += 1
+    if glucose     != "Normal": count += 1
     return count
 
 def build_input_df(age_yrs, weight, height, ap_hi, ap_lo,
-                   cholesterol, glucose, smoke, alco, active,
-                   gender, country):
-    """Build a single-row DataFrame that exactly matches the training pipeline."""
-    bmi = weight / (height / 100) ** 2
-
-    # Country one-hot: training used pd.get_dummies(drop_first=True) on
-    # [India, Indonesia, Malaysia, Singapore] sorted alphabetically.
-    # drop_first removes 'India', leaving the three shown in scaler.pkl.
-    country_indonesia = int(country == "Indonesia")
-    country_malaysia  = int(country == "Malaysia")
-    country_singapore = int(country == "Singapore")
+                   cholesterol, glucose, smoke, alco, active, gender):
+    """Build a single-row DataFrame matching the training feature pipeline."""
+    bmi            = weight / (height / 100) ** 2
+    pulse_pressure = ap_hi - ap_lo
+    mean_art_press = round((ap_hi + 2 * ap_lo) / 3, 2)
+    bp_cat_val     = bp_cat_encode(ap_hi, ap_lo)
+    bmi_cat_val    = bmi_cat_encode(bmi)
+    age_x_bp_val   = age_yrs * bp_cat_val
+    chol_x_gluc    = cholesterol * glucose
 
     row = {
-        "active":            int(active == "Yes"),
-        "age":               float(age_yrs),      # already in years
-        "alco":              int(alco == "Yes"),
-        "ap_hi":             float(ap_hi),
-        "ap_lo":             float(ap_lo),
-        "cholesterol":       int(cholesterol),
-        "gender":            int(gender),
-        "gluc":              int(glucose),
-        "height":            float(height),
-        "smoke":             int(smoke == "Yes"),
-        "weight":            float(weight),
-        "country_Indonesia": country_indonesia,
-        "country_Malaysia":  country_malaysia,
-        "country_Singapore": country_singapore,
-        "BMI":               bmi,
+        "active":         int(active == "Yes"),
+        "alco":           int(alco == "Yes"),
+        "ap_hi":          float(ap_hi),
+        "ap_lo":          float(ap_lo),
+        "cholesterol":    int(cholesterol),
+        "gender":         int(gender),
+        "gluc":           int(glucose),
+        "height":         float(height),
+        "smoke":          int(smoke == "Yes"),
+        "weight":         float(weight),
+        "age_years":      float(age_yrs),
+        "BMI":            round(bmi, 4),
+        "pulse_pressure": float(pulse_pressure),
+        "map":            float(mean_art_press),
+        "bp_cat":         int(bp_cat_val),
+        "bmi_cat":        int(bmi_cat_val),
+        "age_x_bp":       float(age_x_bp_val),
+        "chol_x_gluc":    int(chol_x_gluc),
     }
     return pd.DataFrame([row])[FEATURE_COLS]
 
@@ -259,17 +266,18 @@ with st.sidebar:
 
 HeartGuard AI uses a machine learning model trained on cardiovascular health data to estimate your risk of heart disease.
 
-It analyses **15 clinical and lifestyle indicators** to generate a personalised risk assessment.
+It analyses **18 clinical and lifestyle indicators** to generate a personalised risk assessment.
 """)
     st.markdown("---")
     st.markdown("### Model Info")
     st.markdown("""
-<span class='metric-badge'>Algorithm: Decision Tree</span>
-<span class='metric-badge'>Accuracy: 73.08%</span>
-<span class='metric-badge'>F1-Score: 72.71%</span>
-<span class='metric-badge'>Features: 15</span>
-<span class='metric-badge'>Max Depth: 5</span>
-<span class='metric-badge'>Criterion: Gini</span>
+<span class='metric-badge'>Algorithm: XGBoost</span>
+<span class='metric-badge'>Accuracy: 72.86%</span>
+<span class='metric-badge'>ROC-AUC: 79.55%</span>
+<span class='metric-badge'>Precision: 75.18%</span>
+<span class='metric-badge'>Recall: 67.40%</span>
+<span class='metric-badge'>F1-Score: 71.08%</span>
+<span class='metric-badge'>Features: 18</span>
 """, unsafe_allow_html=True)
     st.markdown("---")
     st.markdown("""
@@ -297,7 +305,8 @@ with col_left:
     st.markdown("<div class='card'>", unsafe_allow_html=True)
     st.markdown("<p class='section-title'>Personal Information</p>", unsafe_allow_html=True)
 
-    age = st.number_input("Age (years)", min_value=18, max_value=80, value=45, step=1)
+    age = st.number_input("Age (years)", min_value=1, max_value=120, value=45, step=1,
+                          help="Type your age directly — any value from 1 to 120.")
 
     c1, c2 = st.columns(2)
     with c1:
@@ -307,8 +316,6 @@ with col_left:
 
     gender_label = st.selectbox("Biological Sex", ["Female (1)", "Male (2)"])
     gender = 1 if "Female" in gender_label else 2
-
-    country = st.selectbox("Country", ["Indonesia", "India", "Malaysia", "Singapore"])
 
     bmi = compute_bmi(weight, height)
     bmi_cat, bmi_icon = bmi_category(bmi)
@@ -358,14 +365,14 @@ with col_right:
     st.markdown("<p class='section-title'>Lab Values</p>", unsafe_allow_html=True)
 
     chol_options = {
-        "Normal (< 200 mg/dL)":              1,
-        "Above Normal (200-239 mg/dL)":       2,
-        "Well Above Normal (>= 240 mg/dL)":   3,
+        "Normal (< 200 mg/dL)":             1,
+        "Above Normal (200–239 mg/dL)":      2,
+        "Well Above Normal (≥ 240 mg/dL)":   3,
     }
     gluc_options = {
-        "Normal (< 100 mg/dL)":              1,
-        "Above Normal (100-125 mg/dL)":       2,
-        "Well Above Normal (>= 126 mg/dL)":   3,
+        "Normal (< 100 mg/dL)":             1,
+        "Above Normal (100–125 mg/dL)":      2,
+        "Well Above Normal (≥ 126 mg/dL)":   3,
     }
 
     chol_label = st.selectbox("Cholesterol Level", list(chol_options.keys()))
@@ -405,7 +412,7 @@ if predict_clicked:
         st.error("Systolic BP must be greater than Diastolic BP. Please check your values.")
         st.stop()
 
-    # Build input matching the training pipeline exactly
+    # Build input matching the training pipeline
     input_df = build_input_df(
         age_yrs=float(age),
         weight=weight,
@@ -418,24 +425,26 @@ if predict_clicked:
         alco=alco_label,
         active=active_label,
         gender=gender,
-        country=country,
     )
 
-    # Scale then predict
+    # Preprocess then predict
     try:
-        scaled     = scaler.transform(input_df)
-        prediction = model.predict(scaled)
+        processed  = preprocessor.transform(input_df)
+        prediction = model.predict(processed)
     except Exception:
-        # Fallback: predict on raw (shouldn't happen with correct 15 features)
         prediction = model.predict(input_df)
 
-    # Probability (Decision Tree supports predict_proba natively)
+    # Probability
     prob_disease = None
     try:
-        proba        = model.predict_proba(input_df)
+        proba        = model.predict_proba(processed)
         prob_disease = round(float(proba[0][1]) * 100, 1)
     except Exception:
-        pass
+        try:
+            proba        = model.predict_proba(input_df)
+            prob_disease = round(float(proba[0][1]) * 100, 1)
+        except Exception:
+            pass
 
     st.markdown("---")
     st.markdown("### Your Risk Assessment")
@@ -470,7 +479,7 @@ if predict_clicked:
             bar_color = "#ef4444" if prob_disease >= 50 else "#22c55e"
             st.markdown(f"""
             <div style='margin-top:18px;'>
-                <div style='color:#94a3b8;font-size:0.85rem;margin-bottom:4px;'>Model confidence - disease probability</div>
+                <div style='color:#94a3b8;font-size:0.85rem;margin-bottom:4px;'>Model confidence — disease probability</div>
                 <div class='risk-bar-bg'>
                     <div class='risk-bar-fill' style='width:{prob_disease}%;background:{bar_color};'></div>
                 </div>
@@ -481,12 +490,12 @@ if predict_clicked:
     with res_col2:
         st.markdown("#### Your Health Summary")
         m1, m2 = st.columns(2)
-        m1.metric("BMI",            f"{bmi}",        bmi_cat)
+        m1.metric("BMI",            f"{bmi}",           bmi_cat)
         m2.metric("Blood Pressure", f"{ap_hi}/{ap_lo}", bp_cat)
 
         m3, m4 = st.columns(2)
-        m3.metric("Age",            f"{age} yrs")
-        m4.metric("Risk Factors",   f"{rf_count}/6")
+        m3.metric("Age",          f"{age} yrs")
+        m4.metric("Risk Factors", f"{rf_count}/6")
 
         st.markdown("#### Personalised Tips")
         if smoke_label == "Yes":
@@ -496,7 +505,7 @@ if predict_clicked:
         if active_label == "No":
             st.markdown("<div class='tip'>30 minutes of moderate exercise 5 days a week significantly reduces CVD risk.</div>", unsafe_allow_html=True)
         if bmi >= 25:
-            st.markdown(f"<div class='tip'>Your BMI is {bmi} ({bmi_cat}). A healthy BMI (18.5-24.9) protects your heart.</div>", unsafe_allow_html=True)
+            st.markdown(f"<div class='tip'>Your BMI is {bmi} ({bmi_cat}). A healthy BMI (18.5–24.9) protects your heart.</div>", unsafe_allow_html=True)
         if cholesterol > 1:
             st.markdown("<div class='tip'>Elevated cholesterol? A diet low in saturated fat and rich in fibre can help.</div>", unsafe_allow_html=True)
         if glucose > 1:
@@ -517,6 +526,6 @@ if predict_clicked:
 st.markdown("---")
 st.markdown("""
 <div style='text-align:center;color:#475569;font-size:0.8rem;padding:10px 0 20px;'>
-    Built with love using Streamlit · Decision Tree Classifier · HeartGuard AI v2.0
+    Built with Streamlit · XGBoost Classifier · HeartGuard AI v3.0
 </div>
 """, unsafe_allow_html=True)
