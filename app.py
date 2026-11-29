@@ -163,56 +163,79 @@ hr { border-color: rgba(255,255,255,0.1) !important; }
 </style>
 """, unsafe_allow_html=True)
 
-# ── Load model artifacts ──────────────────────────────────────────────────────
+# ── Load model ───────────────────────────────────────────────────────────────
 @st.cache_resource
-def load_artifacts():
-    model       = joblib.load("xgb_best_model.pkl")
-    preprocessor = joblib.load("preprocessor.pkl")
-    return model, preprocessor
+def load_model():
+    return joblib.load("xgb_best_model.pkl")
 
-model, preprocessor = load_artifacts()
+model = load_model()
 
-# ── Feature columns (matches training pipeline in notebook) ──────────────────
-# Pipeline: age in days → age_years; engineer BMI, pulse_pressure, map,
-# bp_cat, bmi_cat, age_x_bp, chol_x_gluc; country dropped here (removed).
-FEATURE_COLS = [
-    "active", "alco", "ap_hi", "ap_lo",
-    "cholesterol", "gender", "gluc", "height", "smoke", "weight",
-    "age_years", "BMI", "pulse_pressure", "map",
-    "bp_cat", "bmi_cat", "age_x_bp", "chol_x_gluc",
-]
+# ── Hard-coded scaler statistics (computed from X_train, random_state=42) ────
+# Avoids loading preprocessor.pkl which is version-sensitive.
+# Columns: age, ap_hi, ap_lo, height, weight, BMI,
+#          pulse_pressure, mean_arterial_pressure, age_x_cholesterol, bmi_x_ap_hi
+_SCALER_MEANS = np.array([
+    53.2965726679713,    # age (years)
+    127.59166666666667,  # ap_hi
+    82.96897619047618,   # ap_lo
+    164.37880952380954,  # height
+    74.17407690476189,   # weight
+    27.500239408033014,  # BMI
+    44.62269047619048,   # pulse_pressure
+    97.84320634920634,   # mean_arterial_pressure
+    73.56941552511417,   # age_x_cholesterol
+    3534.2399809776784,  # bmi_x_ap_hi
+])
+_SCALER_STDS = np.array([
+    6.765929247656158,   # age
+    19.083397847676352,  # ap_hi
+    16.846854006139992,  # ap_lo
+    8.001492629319369,   # height
+    14.342539618388301,  # weight
+    5.375559390516151,   # BMI
+    13.510938933196908,  # pulse_pressure
+    16.432813439883404,  # mean_arterial_pressure
+    40.06850456731799,   # age_x_cholesterol
+    995.3285739999199,   # bmi_x_ap_hi
+])
 
-# ── Helper functions ──────────────────────────────────────────────────────────
+# ── Feature engineering & preprocessing ──────────────────────────────────────
 def compute_bmi(weight_kg: float, height_cm: float) -> float:
     if height_cm <= 0:
         return 0.0
     return round(weight_kg / (height_cm / 100) ** 2, 1)
 
 def bmi_category(bmi: float):
-    if bmi < 18.5:   return "Underweight", "🔵"
-    elif bmi < 25:   return "Normal",       "🟢"
-    elif bmi < 30:   return "Overweight",   "🟡"
-    else:            return "Obese",        "🔴"
+    if bmi < 18.5:  return "Underweight", "🔵"
+    elif bmi < 25:  return "Normal",      "🟢"
+    elif bmi < 30:  return "Overweight",  "🟡"
+    else:           return "Obese",       "🔴"
 
 def bp_category(systolic: float, diastolic: float):
-    if systolic < 120 and diastolic < 80:   return "Normal",       "🟢"
-    elif systolic < 130 and diastolic < 80: return "Elevated",     "🟡"
-    elif systolic < 140 or diastolic < 90:  return "High Stage 1", "🟠"
-    else:                                   return "High Stage 2", "🔴"
+    if systolic < 120 and diastolic < 80:    return "Normal",       "🟢"
+    elif systolic < 130 and diastolic < 80:  return "Elevated",     "🟡"
+    elif systolic < 140 or diastolic < 90:   return "High Stage 1", "🟠"
+    else:                                    return "High Stage 2", "🔴"
 
-def bp_cat_encode(systolic: float, diastolic: float) -> int:
-    """Encode BP category as an ordinal integer (0–3) matching the training pipeline."""
-    if systolic < 120 and diastolic < 80:   return 0
-    elif systolic < 130 and diastolic < 80: return 1
-    elif systolic < 140 or diastolic < 90:  return 2
-    else:                                   return 3
+def _hypertension_stage(sbp: float, dbp: float) -> int:
+    if sbp < 120 and dbp < 80:                       return 0
+    if 120 <= sbp <= 129 and dbp < 80:               return 1
+    if (130 <= sbp <= 139) or (80 <= dbp <= 89):     return 2
+    return 3
 
-def bmi_cat_encode(bmi: float) -> int:
-    """Encode BMI category as an ordinal integer (0–3) matching the training pipeline."""
-    if bmi < 18.5:   return 0
-    elif bmi < 25:   return 1
-    elif bmi < 30:   return 2
-    else:            return 3
+def _bmi_cat(bmi: float) -> int:
+    if bmi < 18.5:  return 0
+    elif bmi < 25:  return 1
+    elif bmi < 30:  return 2
+    else:           return 3
+
+def _age_group(age_yrs: float) -> int:
+    if age_yrs < 40:    return 0
+    elif age_yrs < 45:  return 1
+    elif age_yrs < 50:  return 2
+    elif age_yrs < 55:  return 3
+    elif age_yrs < 60:  return 4
+    else:               return 5
 
 def risk_factor_count(smoke, alco, active_flag, bmi, cholesterol, glucose) -> int:
     count = 0
@@ -224,38 +247,54 @@ def risk_factor_count(smoke, alco, active_flag, bmi, cholesterol, glucose) -> in
     if glucose     != "Normal": count += 1
     return count
 
-def build_input_df(age_yrs, weight, height, ap_hi, ap_lo,
-                   cholesterol, glucose, smoke, alco, active, gender):
-    """Build a single-row DataFrame matching the training feature pipeline."""
-    bmi            = weight / (height / 100) ** 2
-    pulse_pressure = ap_hi - ap_lo
-    mean_art_press = round((ap_hi + 2 * ap_lo) / 3, 2)
-    bp_cat_val     = bp_cat_encode(ap_hi, ap_lo)
-    bmi_cat_val    = bmi_cat_encode(bmi)
-    age_x_bp_val   = age_yrs * bp_cat_val
-    chol_x_gluc    = cholesterol * glucose
+def build_model_input(age_yrs, weight, height, ap_hi, ap_lo,
+                      cholesterol, glucose, smoke, alco, active, gender) -> np.ndarray:
+    """
+    Replicates the full training pipeline in pure Python/NumPy.
+    Returns a (1, 19) array ready for model.predict().
 
-    row = {
-        "active":         int(active == "Yes"),
-        "alco":           int(alco == "Yes"),
-        "ap_hi":          float(ap_hi),
-        "ap_lo":          float(ap_lo),
-        "cholesterol":    int(cholesterol),
-        "gender":         int(gender),
-        "gluc":           int(glucose),
-        "height":         float(height),
-        "smoke":          int(smoke == "Yes"),
-        "weight":         float(weight),
-        "age_years":      float(age_yrs),
-        "BMI":            round(bmi, 4),
-        "pulse_pressure": float(pulse_pressure),
-        "map":            float(mean_art_press),
-        "bp_cat":         int(bp_cat_val),
-        "bmi_cat":        int(bmi_cat_val),
-        "age_x_bp":       float(age_x_bp_val),
-        "chol_x_gluc":    int(chol_x_gluc),
-    }
-    return pd.DataFrame([row])[FEATURE_COLS]
+    ColumnTransformer output order:
+      [0-9]  StandardScaler on continuous cols
+      [10-18] passthrough (integer) cols
+    """
+    # Clip to training bounds
+    ap_hi  = float(np.clip(ap_hi,  70,  250))
+    ap_lo  = float(np.clip(ap_lo,  40,  200))
+    height = float(np.clip(height, 120, 220))
+    weight = float(np.clip(weight, 30,  200))
+    if ap_hi < ap_lo:
+        ap_hi = ap_lo
+
+    bmi               = weight / (height / 100) ** 2
+    pulse_pressure    = ap_hi - ap_lo
+    mean_art_pressure = ap_lo + pulse_pressure / 3.0
+    hyp_stage         = _hypertension_stage(ap_hi, ap_lo)
+    bmi_cat_val       = _bmi_cat(bmi)
+    age_grp           = _age_group(age_yrs)
+    age_x_chol        = age_yrs * cholesterol
+    bmi_x_ap_hi       = bmi * ap_hi
+
+    # Continuous columns (will be scaled)
+    continuous = np.array([
+        age_yrs, ap_hi, ap_lo, height, weight, bmi,
+        pulse_pressure, mean_art_pressure, age_x_chol, bmi_x_ap_hi,
+    ], dtype=float)
+
+    # Passthrough columns (integer, unchanged)
+    passthrough = np.array([
+        int(active == "Yes"),   # active
+        int(alco == "Yes"),     # alco
+        int(cholesterol),       # cholesterol
+        int(gender),            # gender
+        int(glucose),           # gluc
+        int(smoke == "Yes"),    # smoke
+        hyp_stage,              # hypertension_stage
+        bmi_cat_val,            # bmi_category
+        age_grp,                # age_group
+    ], dtype=float)
+
+    scaled = (continuous - _SCALER_MEANS) / _SCALER_STDS
+    return np.hstack([scaled, passthrough]).reshape(1, -1)
 
 # ── Sidebar ───────────────────────────────────────────────────────────────────
 with st.sidebar:
@@ -412,8 +451,8 @@ if predict_clicked:
         st.error("Systolic BP must be greater than Diastolic BP. Please check your values.")
         st.stop()
 
-    # Build input matching the training pipeline
-    input_df = build_input_df(
+    # Build preprocessed input array (pure Python, no .pkl needed)
+    X = build_model_input(
         age_yrs=float(age),
         weight=weight,
         height=height,
@@ -427,24 +466,15 @@ if predict_clicked:
         gender=gender,
     )
 
-    # Preprocess then predict
-    try:
-        processed  = preprocessor.transform(input_df)
-        prediction = model.predict(processed)
-    except Exception:
-        prediction = model.predict(input_df)
+    prediction   = model.predict(X)
 
     # Probability
     prob_disease = None
     try:
-        proba        = model.predict_proba(processed)
+        proba        = model.predict_proba(X)
         prob_disease = round(float(proba[0][1]) * 100, 1)
     except Exception:
-        try:
-            proba        = model.predict_proba(input_df)
-            prob_disease = round(float(proba[0][1]) * 100, 1)
-        except Exception:
-            pass
+        pass
 
     st.markdown("---")
     st.markdown("### Your Risk Assessment")
