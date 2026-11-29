@@ -1,10 +1,10 @@
 {
   "model": "XGBoost",
-  "threshold": 0.5099999999999999,
+  "threshold": 0.51,
   "threshold_mode": "accuracy",
   "thresholds": {
-    "accuracy_optimal": 0.5099999999999999,
-    "recall_0.80": 0.37999999999999995
+    "accuracy_optimal": 0.51,
+    "recall_0.80": 0.38
   },
   "raw_columns": [
     "active",
@@ -17,11 +17,12 @@
     "gluc",
     "height",
     "smoke",
-    "weight",
-    "country"
+    "weight"
   ],
+  "dropped_columns": ["id", "date", "occupation", "country"],
   "feature_columns": [
     "active",
+    "age",
     "alco",
     "ap_hi",
     "ap_lo",
@@ -31,66 +32,58 @@
     "height",
     "smoke",
     "weight",
-    "age_years",
     "BMI",
     "pulse_pressure",
-    "map",
-    "bp_cat",
-    "bmi_cat",
-    "age_x_bp",
-    "chol_x_gluc",
-    "country_Indonesia",
-    "country_Malaysia",
-    "country_Singapore"
+    "mean_arterial_pressure",
+    "hypertension_stage",
+    "bmi_category",
+    "age_group",
+    "age_x_cholesterol",
+    "bmi_x_ap_hi"
   ],
-  "input_notes": {
-    "age": "days",
-    "gender": "1/2",
-    "cholesterol": "1-3",
-    "gluc": "1-3",
-    "country": [
-      "India",
-      "Indonesia",
-      "Malaysia",
-      "Singapore"
+  "n_features": 19,
+  "feature_notes": {
+    "age": "converted from days to years before feature engineering",
+    "BMI": "weight / (height/100)^2",
+    "pulse_pressure": "ap_hi - ap_lo",
+    "mean_arterial_pressure": "ap_lo + pulse_pressure / 3",
+    "hypertension_stage": "0=Normal, 1=Elevated, 2=Stage1, 3=Stage2",
+    "bmi_category": "0=Underweight, 1=Normal, 2=Overweight, 3=Obese",
+    "age_group": "0=<40, 1=40-44, 2=45-49, 3=50-54, 4=55-59, 5=60+",
+    "age_x_cholesterol": "interaction term: age_years * cholesterol",
+    "bmi_x_ap_hi": "interaction term: BMI * ap_hi"
+  },
+  "scaling": {
+    "method": "StandardScaler",
+    "scaled_columns": [
+      "age", "ap_hi", "ap_lo", "height", "weight", "BMI",
+      "pulse_pressure", "mean_arterial_pressure",
+      "age_x_cholesterol", "bmi_x_ap_hi"
     ],
-    "bounds": {
-      "ap_hi": [
-        70,
-        250
-      ],
-      "ap_lo": [
-        40,
-        200
-      ],
-      "height": [
-        120,
-        220
-      ],
-      "weight": [
-        30,
-        200
-      ],
-      "age": [
-        6570,
-        36500
-      ]
-    },
-    "bmi_bounds": [
-      15,
-      60
-    ]
+    "passthrough_columns": [
+      "active", "alco", "cholesterol", "gender", "gluc", "smoke",
+      "hypertension_stage", "bmi_category", "age_group"
+    ],
+    "means": [53.297, 127.592, 82.969, 164.379, 74.174, 27.500, 44.623, 97.843, 73.569, 3534.240],
+    "stds":  [6.766, 19.083, 16.847, 8.001, 14.343, 5.376, 13.511, 16.433, 40.069, 995.329]
+  },
+  "input_bounds": {
+    "age_years": [29, 65],
+    "ap_hi": [70, 250],
+    "ap_lo": [40, 200],
+    "height": [120, 220],
+    "weight": [30, 200]
   },
   "cv": {
-    "accuracy": 0.7366521498878842,
-    "roc_auc": 0.8038347931716053
+    "accuracy": 0.7367,
+    "roc_auc": 0.8038
   },
   "test": {
-    "roc_auc": 0.7955149345864158,
-    "accuracy": 0.7286183011301495,
-    "precision": 0.7517672201216505,
-    "recall": 0.6739867354458364,
-    "f1": 0.7107553621386384
+    "roc_auc": 0.7955,
+    "accuracy": 0.7286,
+    "precision": 0.7518,
+    "recall": 0.6740,
+    "f1": 0.7108
   },
   "versions": {
     "scikit-learn": "1.5.2",

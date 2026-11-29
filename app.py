@@ -237,14 +237,15 @@ def _age_group(age_yrs: float) -> int:
     elif age_yrs < 60:  return 4
     else:               return 5
 
-def risk_factor_count(smoke, alco, active_flag, bmi, cholesterol, glucose) -> int:
+def risk_factor_count(smoke, alco, active_flag, bmi, cholesterol_int, glucose_int) -> int:
+    """cholesterol_int and glucose_int are the numeric values (1/2/3), not label strings."""
     count = 0
-    if smoke       == "Yes":    count += 1
-    if alco        == "Yes":    count += 1
-    if active_flag == "No":     count += 1
-    if bmi         >= 30:       count += 1
-    if cholesterol != "Normal": count += 1
-    if glucose     != "Normal": count += 1
+    if smoke          == "Yes": count += 1
+    if alco           == "Yes": count += 1
+    if active_flag    == "No":  count += 1
+    if bmi            >= 30:    count += 1
+    if cholesterol_int > 1:     count += 1
+    if glucose_int     > 1:     count += 1
     return count
 
 def build_model_input(age_yrs, weight, height, ap_hi, ap_lo,
@@ -316,7 +317,7 @@ It analyses **18 clinical and lifestyle indicators** to generate a personalised 
 <span class='metric-badge'>Precision: 75.18%</span>
 <span class='metric-badge'>Recall: 67.40%</span>
 <span class='metric-badge'>F1-Score: 71.08%</span>
-<span class='metric-badge'>Features: 18</span>
+<span class='metric-badge'>Features: 19</span>
 """, unsafe_allow_html=True)
     st.markdown("---")
     st.markdown("""
@@ -344,8 +345,8 @@ with col_left:
     st.markdown("<div class='card'>", unsafe_allow_html=True)
     st.markdown("<p class='section-title'>Personal Information</p>", unsafe_allow_html=True)
 
-    age = st.number_input("Age (years)", min_value=1, max_value=120, value=45, step=1,
-                          help="Type your age directly — any value from 1 to 120.")
+    age = st.number_input("Age (years)", min_value=18, max_value=100, value=45, step=1,
+                          help="Training data covers ages 29–65. Predictions outside that range are extrapolations.")
 
     c1, c2 = st.columns(2)
     with c1:
@@ -422,7 +423,7 @@ with col_right:
     st.markdown("</div>", unsafe_allow_html=True)
 
     # ── Modifiable risk-factor summary ──
-    rf_count = risk_factor_count(smoke_label, alco_label, active_label, bmi, chol_label, gluc_label)
+    rf_count = risk_factor_count(smoke_label, alco_label, active_label, bmi, cholesterol, glucose)
     rf_pct   = int((rf_count / 6) * 100)
     rf_color = "#22c55e" if rf_count <= 1 else ("#f59e0b" if rf_count <= 3 else "#ef4444")
 
@@ -451,6 +452,10 @@ if predict_clicked:
         st.error("Systolic BP must be greater than Diastolic BP. Please check your values.")
         st.stop()
 
+    # Warn if age is outside training range
+    if age < 29 or age > 65:
+        st.warning(f"Age {age} is outside the model's training range (29–65 years). The prediction is an extrapolation and may be less reliable.")
+
     # Build preprocessed input array (pure Python, no .pkl needed)
     X = build_model_input(
         age_yrs=float(age),
@@ -466,15 +471,15 @@ if predict_clicked:
         gender=gender,
     )
 
-    prediction   = model.predict(X)
-
-    # Probability
+    # Use saved threshold (0.51) from model_metadata.json instead of default 0.5
+    THRESHOLD = 0.51
     prob_disease = None
     try:
         proba        = model.predict_proba(X)
         prob_disease = round(float(proba[0][1]) * 100, 1)
+        prediction   = np.array([1 if proba[0][1] >= THRESHOLD else 0])
     except Exception:
-        pass
+        prediction = model.predict(X)
 
     st.markdown("---")
     st.markdown("### Your Risk Assessment")
