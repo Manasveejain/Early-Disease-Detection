@@ -1,187 +1,111 @@
-# 🫀 HeartGuard AI — Early Cardiovascular Disease Detection
+# Early Disease Detection Using Machine Learning
 
-![Python](https://img.shields.io/badge/Python-3.12-blue)
-![Streamlit](https://img.shields.io/badge/Streamlit-1.53-red)
-![XGBoost](https://img.shields.io/badge/XGBoost-3.2-orange)
-![scikit--learn](https://img.shields.io/badge/scikit--learn-1.6-yellow)
-![License](https://img.shields.io/badge/License-MIT-green)
+## Overview
+Early Disease Detection is a machine learning project designed to predict the likelihood of cardiovascular disease using patient health and lifestyle-related information.
 
-A production-ready web app that uses a trained **XGBoost classifier** to predict cardiovascular disease risk from patient health and lifestyle data.
+The project explores how machine learning classification algorithms can analyze medical attributes and identify patterns associated with disease risk. The objective is to demonstrate the application of data preprocessing, feature analysis, model training, and evaluation in a healthcare-related prediction problem.
 
-🔗 **Live demo**: [early-disease-detection-manasveejain.streamlit.app](https://early-disease-detection-manasveejain.streamlit.app)
+## Objectives
+- Analyze patient health and lifestyle-related data.
+- Perform data preprocessing and exploratory data analysis.
+- Train machine learning classification models.
+- Evaluate model performance using appropriate classification metrics.
+- Explore the potential of machine learning in early disease risk identification.
 
----
+## Dataset Features
+The dataset contains patient-related attributes, including:
 
-## ✨ Features
+- Age
+- Gender
+- Height and Weight
+- Blood Pressure
+- Cholesterol Level
+- Glucose Level
+- Smoking Habits
+- Alcohol Consumption
+- Physical Activity
+- Country
+- Occupation
 
-- **Dark glassmorphism UI** with animated result banners
-- **Free-type age input** — type any age directly (18–100)
-- **Live BMI calculation** with classification (Underweight / Normal / Overweight / Obese)
-- **Blood pressure categorisation** (Normal → Stage 2 Hypertension)
-- **Modifiable risk-factor tracker** with a live progress bar
-- **Probability confidence bar** using a tuned classification threshold (0.51)
-- **Personalised health tips** generated from the user's specific inputs
-- **Out-of-range warning** when age falls outside the training distribution (29–65 years)
-- **Input validation** (systolic BP must exceed diastolic)
-- Fully responsive two-column layout
+**Target Variable:** Disease (presence or absence of disease).
 
----
+## Machine Learning Models
+The project explores the following algorithms:
 
-## 🚀 Running Locally
+- Decision Tree Classifier
+- Support Vector Machine (SVM)
+- Logistic Regression
 
-```bash
-# 1. Clone the repository
-git clone https://github.com/Manasveejain/Early-Disease-Detection.git
-cd Early-Disease-Detection
+### Model Configuration
+**Decision Tree**
+- Criterion: Gini
+- Maximum Depth: 5
+- Minimum Samples Split: 2
 
-# 2. Create and activate a virtual environment
-python -m venv venv
-# Windows
-venv\Scripts\activate
-# macOS / Linux
-source venv/bin/activate
+**Support Vector Machine**
+- Hyperparameter tuning using GridSearchCV
+- C values: 0.1, 1, 10
+- Kernels: Linear and RBF
+- Scoring metric: F1-score
 
-# 3. Install dependencies
-pip install -r requirements.txt
+**Logistic Regression**
+- Used as a classification approach for disease prediction.
 
-# 4. Launch the app
-streamlit run app.py
-```
+## Technologies Used
+- Python
+- Pandas
+- NumPy
+- Matplotlib
+- Scikit-learn
+- Jupyter Notebook
 
-The app opens at **http://localhost:8501** by default.
+## Workflow
+1. Dataset loading and exploration.
+2. Data cleaning and preprocessing.
+3. Exploratory Data Analysis.
+4. Feature preparation.
+5. Model training and hyperparameter tuning.
+6. Model evaluation and comparison.
 
----
+## Evaluation Metrics
+The models are evaluated using:
+- Accuracy
+- Precision
+- Recall
+- F1-score
+- Confusion Matrix
 
-## ☁️ Deployment
+### Decision Tree Results
+- Accuracy: 73.08%
+- F1-score: 72.71%
 
-### Streamlit Community Cloud (Free, Recommended)
+*These results correspond to the implemented Decision Tree configuration.*
 
-1. Push your repo to **GitHub** (ensure `app.py`, `xgb_best_model.pkl`, and `requirements.txt` are committed).
-2. Go to [share.streamlit.io](https://share.streamlit.io) and sign in with GitHub.
-3. Click **New app** → select your repo, branch (`main`), and set the main file to `app.py`.
-4. Click **Deploy**. Your app gets a public URL in ~2 minutes.
-
-> ✅ No credit card required. Free tier supports public apps with up to 1 GB RAM.
-
----
-
-### Docker (any cloud provider)
-
-```dockerfile
-FROM python:3.12-slim
-WORKDIR /app
-COPY . .
-RUN pip install --no-cache-dir -r requirements.txt
-EXPOSE 8501
-CMD ["streamlit", "run", "app.py", "--server.port=8501", "--server.address=0.0.0.0"]
-```
-
-```bash
-docker build -t heartguard-ai .
-docker run -p 8501:8501 heartguard-ai
-```
-
-Deploy the image to **AWS ECS**, **Google Cloud Run**, **Azure Container Apps**, or **Fly.io**.
-
----
-
-### Render / Railway
-
-**Render:**
-- New → Web Service → connect your GitHub repo
-- Build command: `pip install -r requirements.txt`
-- Start command: `streamlit run app.py --server.port $PORT --server.address 0.0.0.0`
-
-**Railway:** Add a `Procfile` to the repo root:
-```
-web: streamlit run app.py --server.port $PORT --server.address 0.0.0.0
-```
-
----
-
-## 📁 Project Structure
-
-```
+## Repository Structure
+```text
 Early-Disease-Detection/
-├── app.py                              # Streamlit web application
-├── xgb_best_model.pkl                  # Trained XGBoost model
-├── model_metadata.json                 # Model metrics, features, and scaler stats
-├── Data_file.csv                       # Training dataset (70,000 records)
-├── Early_Disease_Detection_Model.ipynb # Model training notebook
-├── requirements.txt                    # Python dependencies
-├── runtime.txt                         # Python version for deployment
-└── README.md
+│
+├── notebooks/
+├── dataset/
+├── README.md
+└── requirements.txt
 ```
 
----
+*The structure above is illustrative; adjust it to match the actual repository.*
 
-## 🧠 Model Details
+## Future Improvements
+- Experiment with additional classification algorithms.
+- Improve model performance through feature engineering.
+- Apply cross-validation for more reliable evaluation.
+- Explore ensemble learning techniques.
+- Develop an interface for demonstrating predictions.
 
-The final model is an **XGBoost classifier** selected after comparing multiple algorithms on a 70,000-record cardiovascular dataset.
+## Disclaimer
+This project is developed for educational and machine learning experimentation purposes. It is not intended to replace professional medical diagnosis.
 
-| Model               | Accuracy | ROC-AUC |
-|---------------------|:--------:|:-------:|
-| Logistic Regression |  ~72%    |    —    |
-| KNN                 |  ~63%    |    —    |
-| SVM                 |  ~72%    |    —    |
-| Decision Tree       |  ~73%    |    —    |
-| **XGBoost (final)** | **72.86%** | **79.55%** |
+## Author
+**Manasvee Jain**
 
-**Test set performance (threshold = 0.51):**
+[GitHub Profile](https://github.com/Manasveejain)
 
-| Metric    | Score  |
-|-----------|-------:|
-| Accuracy  | 72.86% |
-| ROC-AUC   | 79.55% |
-| Precision | 75.18% |
-| Recall    | 67.40% |
-| F1-Score  | 71.08% |
-
-The classification threshold was tuned to 0.51 (accuracy-optimal). A lower threshold of 0.38 is also available in `model_metadata.json` for high-recall use cases.
-
----
-
-## 🔧 Feature Engineering Pipeline
-
-19 features are engineered from raw inputs. Country and occupation are dropped — the model is geography-agnostic.
-
-| Feature | Type | Description |
-|---|---|---|
-| `age` | raw | Converted from days → years |
-| `gender` | raw | 1 = Female, 2 = Male |
-| `height` | raw | cm |
-| `weight` | raw | kg |
-| `ap_hi` / `ap_lo` | raw | Systolic / Diastolic BP |
-| `cholesterol` | raw | 1 = Normal, 2 = Above normal, 3 = Well above |
-| `gluc` | raw | 1 = Normal, 2 = Above normal, 3 = Well above |
-| `smoke` / `alco` / `active` | raw | Binary lifestyle flags |
-| `BMI` | engineered | weight / (height/100)² |
-| `pulse_pressure` | engineered | ap_hi − ap_lo |
-| `mean_arterial_pressure` | engineered | ap_lo + pulse_pressure / 3 |
-| `hypertension_stage` | engineered | 0–3 ordinal (Normal → Stage 2) |
-| `bmi_category` | engineered | 0–3 ordinal (Underweight → Obese) |
-| `age_group` | engineered | 0–5 ordinal (<40 → 60+) |
-| `age_x_cholesterol` | interaction | age × cholesterol |
-| `bmi_x_ap_hi` | interaction | BMI × ap_hi |
-
-The 10 continuous features are StandardScaler-normalised. Scaler statistics (means and stds) are hard-coded in `app.py` and documented in `model_metadata.json`, so the app has no sklearn version dependency at runtime.
-
-**Training age range:** 29–65 years. The app shows a warning for inputs outside this range.
-
----
-
-## 🛠️ Tech Stack
-
-| Layer | Library |
-|---|---|
-| App / UI | [Streamlit](https://streamlit.io) 1.53 |
-| ML model | [XGBoost](https://xgboost.readthedocs.io) 3.2 |
-| Data processing | pandas 2.3, NumPy 2.0 |
-| Model persistence | joblib 1.5 |
-| Preprocessing | scikit-learn 1.6 (StandardScaler — stats hard-coded at runtime) |
-
----
-
-## ⚕️ Disclaimer
-
-This tool is for **informational and educational purposes only**. It does not constitute medical advice, diagnosis, or treatment. Always consult a qualified healthcare professional for medical concerns.
+[Project Repository](https://github.com/Manasveejain/Early-Disease-Detection)
